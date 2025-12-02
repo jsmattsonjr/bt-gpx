@@ -14,24 +14,16 @@
   }
 
   /**
-   * Extract route number from current URL
-   * Handles both /ride/8771 and /ride?route=8771 formats
+   * Find route ID from DOM (appears as "(#nnnn)" in route menu)
    */
-  function getRouteNumber() {
-    const url = new URL(window.location.href);
-    
-    // Check query parameter first
-    const routeParam = url.searchParams.get('route');
-    if (routeParam) {
-      return parseInt(routeParam, 10);
+  function findRouteId() {
+    const routeIdElem = document.querySelector('.route-id');
+    if (routeIdElem) {
+      const match = routeIdElem.textContent.match(/#(\d+)/);
+      if (match) {
+        return match[1];
+      }
     }
-    
-    // Check path: /ride/8771
-    const pathMatch = url.pathname.match(/\/ride\/(\d+)/);
-    if (pathMatch) {
-      return parseInt(pathMatch[1], 10);
-    }
-    
     return null;
   }
 
@@ -189,10 +181,10 @@ ${trkpts}
    * Main export function
    */
   async function exportGPX() {
-    const routeNumber = getRouteNumber();
-    
+    const routeNumber = findRouteId();
+
     if (!routeNumber) {
-      showToast('Could not determine route number from URL', true);
+      showToast('Could not find route ID in page', true);
       return;
     }
     
