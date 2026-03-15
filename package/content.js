@@ -67,6 +67,9 @@
       const ele = deref(routeData, pointRefs[2]);
 
       const point = { lat, lng, ele };
+      if (pointRefs.length >= 4) {
+        point.cumDist = deref(routeData, pointRefs[3]);
+      }
       if (pointRefs.length >= 5) {
         const terrainEle = deref(routeData, pointRefs[4]);
         point.elevDiff = ele - terrainEle;
@@ -113,17 +116,24 @@
     };
     
     // Build track points
-    const hasElevDiff = points.some(p => p.elevDiff !== undefined);
+    const hasExtensions = points.some(p => p.elevDiff !== undefined || p.cumDist !== undefined);
     const trkpts = points.map(p => {
       let xml = `      <trkpt lat="${p.lat}" lon="${p.lng}">\n        <ele>${p.ele}</ele>`;
-      if (hasElevDiff && p.elevDiff !== undefined) {
-        xml += `\n        <extensions>\n          <biketerra:elev-diff>${p.elevDiff.toFixed(2)}</biketerra:elev-diff>\n        </extensions>`;
+      const extParts = [];
+      if (p.cumDist !== undefined) {
+        extParts.push(`          <biketerra:cum-dist>${p.cumDist.toFixed(2)}</biketerra:cum-dist>`);
+      }
+      if (p.elevDiff !== undefined) {
+        extParts.push(`          <biketerra:elev-diff>${p.elevDiff.toFixed(2)}</biketerra:elev-diff>`);
+      }
+      if (extParts.length > 0) {
+        xml += `\n        <extensions>\n${extParts.join('\n')}\n        </extensions>`;
       }
       xml += `\n      </trkpt>`;
       return xml;
     }).join('\n');
-    
-    const nsAttr = hasElevDiff ? '\n     xmlns:biketerra="https://biketerra.com/gpx/extensions/1"' : '';
+
+    const nsAttr = hasExtensions ? '\n     xmlns:biketerra="https://biketerra.com/gpx/extensions/1"' : '';
 
     return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx xmlns="http://www.topografix.com/GPX/1/1"
