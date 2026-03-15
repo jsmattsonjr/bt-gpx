@@ -65,8 +65,13 @@
       const lat = deref(routeData, pointRefs[0]);
       const lng = deref(routeData, pointRefs[1]);
       const ele = deref(routeData, pointRefs[2]);
-      
-      points.push({ lat, lng, ele });
+
+      const point = { lat, lng, ele };
+      if (pointRefs.length >= 5) {
+        const terrainEle = deref(routeData, pointRefs[4]);
+        point.elevDiff = ele - terrainEle;
+      }
+      points.push(point);
     }
     
     return { points, metadata, routeName };
@@ -108,15 +113,23 @@
     };
     
     // Build track points
-    const trkpts = points.map(p => 
-      `      <trkpt lat="${p.lat}" lon="${p.lng}">\n        <ele>${p.ele}</ele>\n      </trkpt>`
-    ).join('\n');
+    const hasElevDiff = points.some(p => p.elevDiff !== undefined);
+    const trkpts = points.map(p => {
+      let xml = `      <trkpt lat="${p.lat}" lon="${p.lng}">\n        <ele>${p.ele}</ele>`;
+      if (hasElevDiff && p.elevDiff !== undefined) {
+        xml += `\n        <extensions>\n          <biketerra:elev-diff>${p.elevDiff.toFixed(2)}</biketerra:elev-diff>\n        </extensions>`;
+      }
+      xml += `\n      </trkpt>`;
+      return xml;
+    }).join('\n');
     
+    const nsAttr = hasElevDiff ? '\n     xmlns:biketerra="https://biketerra.com/gpx/extensions/1"' : '';
+
     return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx xmlns="http://www.topografix.com/GPX/1/1" 
-     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
-     xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd" 
-     version="1.1" 
+<gpx xmlns="http://www.topografix.com/GPX/1/1"
+     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd"${nsAttr}
+     version="1.1"
      creator="Biketerra GPX Exporter">
   <metadata>
     <name>${escapeXml(routeName)}</name>
