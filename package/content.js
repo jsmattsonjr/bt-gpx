@@ -33,8 +33,8 @@
   function extractRouteInfo(data) {
     const routeData = data.nodes[1].data;
     const routeInfo = routeData[0];
-    
-    const intermediateIdx = routeInfo.route_intermediate;
+
+    const routeProcessedIdx = routeInfo.route_processed;
     const routeMetaIdx = routeInfo.route;
     
     // Extract metadata
@@ -56,12 +56,13 @@
     const routeName = metadata.title || `Route ${metadata.id || 'Unknown'}`;
     
     // Extract intermediate points (high fidelity track)
-    const intermediateIndices = deref(routeData, intermediateIdx);
+    const routeProcessed = deref(routeData, routeProcessedIdx);
+    const intermediateIndices = deref(routeData, routeProcessed.points);
     const points = [];
-    
+
     for (const pointIdx of intermediateIndices) {
       const pointRefs = deref(routeData, pointIdx);
-      
+
       const lat = deref(routeData, pointRefs[0]);
       const lng = deref(routeData, pointRefs[1]);
       const ele = deref(routeData, pointRefs[2]);
@@ -72,7 +73,9 @@
       }
       if (pointRefs.length >= 5) {
         const terrainEle = deref(routeData, pointRefs[4]);
-        point.elevDiff = ele - terrainEle;
+        if (terrainEle !== null && terrainEle !== undefined) {
+          point.elevDiff = ele - terrainEle;
+        }
       }
       points.push(point);
     }
