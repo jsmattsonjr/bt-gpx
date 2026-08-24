@@ -56,7 +56,7 @@ Generates GPX 1.1 compliant XML files that work with:
 
 ### Data Source
 
-The extension fetches route data from Biketerra's SvelteKit `__data.json` endpoint, which uses an indexed serialization format. The route ID is extracted from the `.route-id` element in the page DOM, making it compatible with both regular ride pages and event pages.
+The extension fetches route data from Biketerra's SvelteKit `__data.json` endpoint, which uses an indexed serialization format. The route ID is read from the `.route-id` element in the page DOM, falling back to the URL (`/ride/8771` or `?route=8771`) when that element isn't present, making it compatible with regular ride pages and event pages alike.
 
 ### Units
 

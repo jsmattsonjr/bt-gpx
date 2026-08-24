@@ -12,7 +12,7 @@ This is a Chrome extension (Manifest V3) that extracts GPX route data from Biket
 
 The extension works by:
 1. Listening for keypress events on `biketerra.com/ride*` pages (content.js:242)
-2. Extracting route number from URL (supports `/ride/8771` and `/ride?route=8771` formats)
+2. Finding the route ID: first the `.route-id` element in the DOM (the only source on event pages), falling back to the URL (`/ride/8771` and `/ride?route=8771` formats) when that element isn't rendered
 3. Fetching route data from Biketerra's `__data.json` SvelteKit endpoint (content.js:202)
 4. Parsing the SvelteKit serialization format to extract GPS coordinates and metadata
 5. Building a GPX XML file conforming to GPX 1.1 schema

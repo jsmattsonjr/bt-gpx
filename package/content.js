@@ -14,9 +14,10 @@
   }
 
   /**
-   * Find route ID from DOM (appears as "(#nnnn)" in route menu)
+   * Find route ID in the DOM (appears as "(#nnnn)" in route menu).
+   * Works on event pages, where the URL carries no route ID.
    */
-  function findRouteId() {
+  function findRouteIdInDom() {
     const routeIdElem = document.querySelector('.route-id');
     if (routeIdElem) {
       const match = routeIdElem.textContent.match(/#(\d+)/);
@@ -25,6 +26,35 @@
       }
     }
     return null;
+  }
+
+  /**
+   * Extract route ID from current URL
+   * Handles both /ride/8771 and /ride?route=8771 formats
+   */
+  function findRouteIdInUrl() {
+    const url = new URL(window.location.href);
+
+    const routeParam = url.searchParams.get('route');
+    if (/^\d+$/.test(routeParam || '')) {
+      return routeParam;
+    }
+
+    const pathMatch = url.pathname.match(/\/ride\/(\d+)/);
+    if (pathMatch) {
+      return pathMatch[1];
+    }
+
+    return null;
+  }
+
+  /**
+   * Find route ID, preferring the DOM (the only source on event pages)
+   * and falling back to the URL (the only source when the route menu
+   * hasn't been rendered).
+   */
+  function findRouteId() {
+    return findRouteIdInDom() || findRouteIdInUrl();
   }
 
   /**
@@ -210,7 +240,7 @@ ${trkpts}
     const routeNumber = findRouteId();
 
     if (!routeNumber) {
-      showToast('Could not find route ID in page', true);
+      showToast('Could not find route ID in page or URL', true);
       return;
     }
     
