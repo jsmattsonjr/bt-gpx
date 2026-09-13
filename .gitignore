@@ -1,0 +1,11 @@
+# Credentials — cookie.txt holds a live Biketerra session, and a saved
+# __data.json embeds the account's API key and email.
+cookie.txt
+cookies.txt
+__data.json
+.env
+
+# Python
+venv/
+__pycache__/
+*.pyc
