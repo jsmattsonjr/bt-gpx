@@ -49,18 +49,61 @@
   }
 
   /**
-   * Find route ID, preferring the DOM (the only source on event pages)
-   * and falling back to the URL (the only source when the route menu
-   * hasn't been rendered).
+   * Read embedded #page-data JSON from the current document, if present.
+   */
+  function readPageData() {
+    const el = document.getElementById('page-data');
+    if (!el || !el.textContent) return null;
+    try {
+      return JSON.parse(el.textContent);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Find route ID, preferring #page-data, then DOM, then URL.
    */
   function findRouteId() {
+    const pd = readPageData();
+    const id = pd?.data?.route?.id;
+    if (id) return String(id);
     return findRouteIdInDom() || findRouteIdInUrl();
   }
 
   /**
-   * Extract route data from Biketerra JSON structure
+   * Extract route data from Biketerra #page-data or legacy __data.json structure
    */
   function extractRouteInfo(data) {
+    const fields = ['id', 'title', 'distance', 'elevation',
+                    'geo_city', 'geo_county', 'geo_state', 'geo_country'];
+
+    // New SSR #page-data format (plain resolved JSON)
+    if (data && data.data && data.data.route_processed) {
+      const routeProcessed = data.data.route_processed;
+      const routeMeta = data.data.route || {};
+      const metadata = {};
+      for (const field of fields) {
+        if (routeMeta[field] !== undefined && routeMeta[field] !== null) {
+          metadata[field] = routeMeta[field];
+        }
+      }
+      const routeName = metadata.title || routeProcessed.title || `Route ${metadata.id || 'Unknown'}`;
+      const points = [];
+      for (const entry of routeProcessed.points || []) {
+        const point = { lat: entry[0], lng: entry[1], ele: entry[2] };
+        if (entry.length >= 4) {
+          point.cumDist = entry[3];
+        }
+        if (entry.length >= 5 && entry[4] !== null && entry[4] !== undefined) {
+          point.elevDiff = entry[2] - entry[4];
+        }
+        points.push(point);
+      }
+      return { points, metadata, routeName };
+    }
+
+    // Legacy SvelteKit __data.json format
     const routeData = data.nodes[1].data;
     const routeInfo = routeData[0];
 
@@ -70,9 +113,6 @@
     // Extract metadata
     const routeMetaStruct = deref(routeData, routeMetaIdx);
     const metadata = {};
-    
-    const fields = ['id', 'title', 'distance', 'elevation', 
-                    'geo_city', 'geo_county', 'geo_state', 'geo_country'];
     
     for (const field of fields) {
       if (field in routeMetaStruct) {
@@ -247,15 +287,24 @@ ${trkpts}
     showToast(`Exporting route ${routeNumber}...`);
     
     try {
-      const response = await fetch(`https://biketerra.com/ride/__data.json?route=${routeNumber}`, {
-        credentials: 'include'
-      });
-      
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      let data = readPageData();
+      if (!data?.data?.route_processed ||
+          (data.data.route?.id && String(data.data.route.id) !== String(routeNumber))) {
+        const response = await fetch(`https://biketerra.com/ride?route=${routeNumber}`, {
+          credentials: 'include'
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        const text = await response.text();
+        const match = text.match(/<script[^>]*\bid="page-data"[^>]*>([\s\S]*?)<\/script>/);
+        if (!match) {
+          throw new Error('Could not find #page-data in ride page');
+        }
+        data = JSON.parse(match[1]);
       }
-      
-      const data = await response.json();
       const { points, metadata, routeName } = extractRouteInfo(data);
       
       if (points.length === 0) {
